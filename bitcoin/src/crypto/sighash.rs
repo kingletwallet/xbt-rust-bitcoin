@@ -55,6 +55,9 @@ hash_newtype! {
     pub struct SegwitV0Sighash(sha256d::Hash);
 }
 
+mod unified;
+pub use self::unified::{UnifiedError, UnifiedSighash, UnifiedSighashTag, UnifiedSpend, SIGHASH_UNIFIED};
+
 impl_message_from_hash!(LegacySighash);
 impl_message_from_hash!(SegwitV0Sighash);
 
@@ -162,6 +165,18 @@ pub enum TapSighashType {
     NonePlusAnyoneCanPay = 0x82,
     /// 0x83: Sign one output and only this input (see `Single` for what "one output" means).
     SinglePlusAnyoneCanPay = 0x83,
+    /// 0x21: [`Self::All`] under the unified sighash.
+    AllUnified = 0x21,
+    /// 0x22: [`Self::None`] under the unified sighash.
+    NoneUnified = 0x22,
+    /// 0x23: [`Self::Single`] under the unified sighash.
+    SingleUnified = 0x23,
+    /// 0xa1: [`Self::AllPlusAnyoneCanPay`] under the unified sighash.
+    AllUnifiedPlusAnyoneCanPay = 0xa1,
+    /// 0xa2: [`Self::NonePlusAnyoneCanPay`] under the unified sighash.
+    NoneUnifiedPlusAnyoneCanPay = 0xa2,
+    /// 0xa3: [`Self::SinglePlusAnyoneCanPay`] under the unified sighash.
+    SingleUnifiedPlusAnyoneCanPay = 0xa3,
 }
 #[cfg(feature = "serde")]
 crate::serde_utils::serde_string_impl!(TapSighashType, "a TapSighashType data");
@@ -178,6 +193,12 @@ impl fmt::Display for TapSighashType {
             AllPlusAnyoneCanPay => "SIGHASH_ALL|SIGHASH_ANYONECANPAY",
             NonePlusAnyoneCanPay => "SIGHASH_NONE|SIGHASH_ANYONECANPAY",
             SinglePlusAnyoneCanPay => "SIGHASH_SINGLE|SIGHASH_ANYONECANPAY",
+            AllUnified => "SIGHASH_ALL|SIGHASH_UNIFIED",
+            NoneUnified => "SIGHASH_NONE|SIGHASH_UNIFIED",
+            SingleUnified => "SIGHASH_SINGLE|SIGHASH_UNIFIED",
+            AllUnifiedPlusAnyoneCanPay => "SIGHASH_ALL|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
+            NoneUnifiedPlusAnyoneCanPay => "SIGHASH_NONE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
+            SingleUnifiedPlusAnyoneCanPay => "SIGHASH_SINGLE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
         };
         f.write_str(s)
     }
@@ -197,6 +218,13 @@ impl str::FromStr for TapSighashType {
             "SIGHASH_ALL|SIGHASH_ANYONECANPAY" => Ok(AllPlusAnyoneCanPay),
             "SIGHASH_NONE|SIGHASH_ANYONECANPAY" => Ok(NonePlusAnyoneCanPay),
             "SIGHASH_SINGLE|SIGHASH_ANYONECANPAY" => Ok(SinglePlusAnyoneCanPay),
+            "SIGHASH_ALL|SIGHASH_UNIFIED" => Ok(AllUnified),
+            "SIGHASH_NONE|SIGHASH_UNIFIED" => Ok(NoneUnified),
+            "SIGHASH_SINGLE|SIGHASH_UNIFIED" => Ok(SingleUnified),
+            "SIGHASH_ALL|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" => Ok(AllUnifiedPlusAnyoneCanPay),
+            "SIGHASH_NONE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" => Ok(NoneUnifiedPlusAnyoneCanPay),
+            "SIGHASH_SINGLE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" =>
+                Ok(SingleUnifiedPlusAnyoneCanPay),
             _ => Err(SighashTypeParseError { unrecognized: s.to_owned() }),
         }
     }
@@ -352,6 +380,18 @@ pub enum EcdsaSighashType {
     NonePlusAnyoneCanPay = 0x82,
     /// 0x83: Sign one output and only this input (see `Single` for what "one output" means).
     SinglePlusAnyoneCanPay = 0x83,
+    /// 0x21: [`Self::All`] under the unified sighash.
+    AllUnified = 0x21,
+    /// 0x22: [`Self::None`] under the unified sighash.
+    NoneUnified = 0x22,
+    /// 0x23: [`Self::Single`] under the unified sighash.
+    SingleUnified = 0x23,
+    /// 0xa1: [`Self::AllPlusAnyoneCanPay`] under the unified sighash.
+    AllUnifiedPlusAnyoneCanPay = 0xa1,
+    /// 0xa2: [`Self::NonePlusAnyoneCanPay`] under the unified sighash.
+    NoneUnifiedPlusAnyoneCanPay = 0xa2,
+    /// 0xa3: [`Self::SinglePlusAnyoneCanPay`] under the unified sighash.
+    SingleUnifiedPlusAnyoneCanPay = 0xa3,
 }
 #[cfg(feature = "serde")]
 crate::serde_utils::serde_string_impl!(EcdsaSighashType, "a EcdsaSighashType data");
@@ -367,6 +407,12 @@ impl fmt::Display for EcdsaSighashType {
             AllPlusAnyoneCanPay => "SIGHASH_ALL|SIGHASH_ANYONECANPAY",
             NonePlusAnyoneCanPay => "SIGHASH_NONE|SIGHASH_ANYONECANPAY",
             SinglePlusAnyoneCanPay => "SIGHASH_SINGLE|SIGHASH_ANYONECANPAY",
+            AllUnified => "SIGHASH_ALL|SIGHASH_UNIFIED",
+            NoneUnified => "SIGHASH_NONE|SIGHASH_UNIFIED",
+            SingleUnified => "SIGHASH_SINGLE|SIGHASH_UNIFIED",
+            AllUnifiedPlusAnyoneCanPay => "SIGHASH_ALL|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
+            NoneUnifiedPlusAnyoneCanPay => "SIGHASH_NONE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
+            SingleUnifiedPlusAnyoneCanPay => "SIGHASH_SINGLE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY",
         };
         f.write_str(s)
     }
@@ -385,6 +431,13 @@ impl str::FromStr for EcdsaSighashType {
             "SIGHASH_ALL|SIGHASH_ANYONECANPAY" => Ok(AllPlusAnyoneCanPay),
             "SIGHASH_NONE|SIGHASH_ANYONECANPAY" => Ok(NonePlusAnyoneCanPay),
             "SIGHASH_SINGLE|SIGHASH_ANYONECANPAY" => Ok(SinglePlusAnyoneCanPay),
+            "SIGHASH_ALL|SIGHASH_UNIFIED" => Ok(AllUnified),
+            "SIGHASH_NONE|SIGHASH_UNIFIED" => Ok(NoneUnified),
+            "SIGHASH_SINGLE|SIGHASH_UNIFIED" => Ok(SingleUnified),
+            "SIGHASH_ALL|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" => Ok(AllUnifiedPlusAnyoneCanPay),
+            "SIGHASH_NONE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" => Ok(NoneUnifiedPlusAnyoneCanPay),
+            "SIGHASH_SINGLE|SIGHASH_UNIFIED|SIGHASH_ANYONECANPAY" =>
+                Ok(SingleUnifiedPlusAnyoneCanPay),
             _ => Err(SighashTypeParseError { unrecognized: s.to_owned() }),
         }
     }
@@ -402,6 +455,12 @@ impl EcdsaSighashType {
             AllPlusAnyoneCanPay => (All, true),
             NonePlusAnyoneCanPay => (None, true),
             SinglePlusAnyoneCanPay => (Single, true),
+            AllUnified => (AllUnified, false),
+            NoneUnified => (NoneUnified, false),
+            SingleUnified => (SingleUnified, false),
+            AllUnifiedPlusAnyoneCanPay => (AllUnified, true),
+            NoneUnifiedPlusAnyoneCanPay => (NoneUnified, true),
+            SingleUnifiedPlusAnyoneCanPay => (SingleUnified, true),
         }
     }
 
@@ -412,6 +471,9 @@ impl EcdsaSighashType {
     ///
     /// See: <https://github.com/bitcoin/bitcoin/blob/e486597/src/script/interpreter.cpp#L1618-L1619>
     pub fn is_single(&self) -> bool { matches!(self, Self::Single | Self::SinglePlusAnyoneCanPay) }
+
+    /// Checks if the signature opted in to the unified sighash (bit 0x20).
+    pub fn is_unified(self) -> bool { self.to_u32() & unified::SIGHASH_UNIFIED != 0 }
 
     /// Creates a [`EcdsaSighashType`] from a raw `u32`.
     ///
@@ -460,6 +522,13 @@ impl EcdsaSighashType {
             0x81 => Ok(AllPlusAnyoneCanPay),
             0x82 => Ok(NonePlusAnyoneCanPay),
             0x83 => Ok(SinglePlusAnyoneCanPay),
+            // Unified sighash opt-in, standard on the BLAKE2b chain.
+            0x21 => Ok(AllUnified),
+            0x22 => Ok(NoneUnified),
+            0x23 => Ok(SingleUnified),
+            0xa1 => Ok(AllUnifiedPlusAnyoneCanPay),
+            0xa2 => Ok(NoneUnifiedPlusAnyoneCanPay),
+            0xa3 => Ok(SingleUnifiedPlusAnyoneCanPay),
             non_standard => Err(NonStandardSighashTypeError(non_standard)),
         }
     }
@@ -481,6 +550,12 @@ impl From<EcdsaSighashType> for TapSighashType {
             EcdsaSighashType::AllPlusAnyoneCanPay => AllPlusAnyoneCanPay,
             EcdsaSighashType::NonePlusAnyoneCanPay => NonePlusAnyoneCanPay,
             EcdsaSighashType::SinglePlusAnyoneCanPay => SinglePlusAnyoneCanPay,
+            EcdsaSighashType::AllUnified => AllUnified,
+            EcdsaSighashType::NoneUnified => NoneUnified,
+            EcdsaSighashType::SingleUnified => SingleUnified,
+            EcdsaSighashType::AllUnifiedPlusAnyoneCanPay => AllUnifiedPlusAnyoneCanPay,
+            EcdsaSighashType::NoneUnifiedPlusAnyoneCanPay => NoneUnifiedPlusAnyoneCanPay,
+            EcdsaSighashType::SingleUnifiedPlusAnyoneCanPay => SingleUnifiedPlusAnyoneCanPay,
         }
     }
 }
@@ -498,8 +573,17 @@ impl TapSighashType {
             AllPlusAnyoneCanPay => (All, true),
             NonePlusAnyoneCanPay => (None, true),
             SinglePlusAnyoneCanPay => (Single, true),
+            AllUnified => (AllUnified, false),
+            NoneUnified => (NoneUnified, false),
+            SingleUnified => (SingleUnified, false),
+            AllUnifiedPlusAnyoneCanPay => (AllUnified, true),
+            NoneUnifiedPlusAnyoneCanPay => (NoneUnified, true),
+            SingleUnifiedPlusAnyoneCanPay => (SingleUnified, true),
         }
     }
+
+    /// Checks if the signature opted in to the unified sighash (bit 0x20).
+    pub fn is_unified(self) -> bool { (self as u32) & unified::SIGHASH_UNIFIED != 0 }
 
     /// Constructs a [`TapSighashType`] from a raw `u8`.
     pub fn from_consensus_u8(sighash_type: u8) -> Result<Self, InvalidSighashTypeError> {
@@ -513,6 +597,12 @@ impl TapSighashType {
             0x81 => AllPlusAnyoneCanPay,
             0x82 => NonePlusAnyoneCanPay,
             0x83 => SinglePlusAnyoneCanPay,
+            0x21 => AllUnified,
+            0x22 => NoneUnified,
+            0x23 => SingleUnified,
+            0xa1 => AllUnifiedPlusAnyoneCanPay,
+            0xa2 => NoneUnifiedPlusAnyoneCanPay,
+            0xa3 => SingleUnifiedPlusAnyoneCanPay,
             x => return Err(InvalidSighashTypeError(x.into())),
         })
     }
@@ -598,6 +688,12 @@ impl<R: Borrow<Transaction>> SighashCache<R> {
         sighash_type: TapSighashType,
     ) -> Result<(), SigningDataError<TaprootError>> {
         prevouts.check_all(self.tx.borrow()).map_err(SigningDataError::sighash)?;
+        // BIP341 does not define the unified hash types; they need unified_signature_hash.
+        if sighash_type.is_unified() {
+            return Err(SigningDataError::Sighash(TaprootError::InvalidSighashType(
+                sighash_type as u32,
+            )));
+        }
 
         let (sighash, anyone_can_pay) = sighash_type.split_anyonecanpay_flag();
 
@@ -787,6 +883,13 @@ impl<R: Borrow<Transaction>> SighashCache<R> {
         value: Amount,
         sighash_type: EcdsaSighashType,
     ) -> Result<(), SigningDataError<transaction::InputsIndexError>> {
+        // A unified hash type under BIP143 gives a signature that bitcoin accepts and the BLAKE2b
+        // chain does not. The error type has no room for this, so refuse loudly.
+        assert!(
+            !sighash_type.is_unified(),
+            "{} needs unified_signature_hash, not the BIP143 sighash",
+            sighash_type
+        );
         let zero_hash = sha256d::Hash::all_zeros();
 
         let (sighash, anyone_can_pay) = sighash_type.split_anyonecanpay_flag();
